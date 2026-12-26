@@ -215,6 +215,8 @@
     <string name="settings_sucompat">传统 SU 命令支持</string>
     <string name="settings_sucompat_summary">允许通过 /system/bin/su 获取 Root 权限</string>
     <string name="settings_kernel_umount">卸载模块（内核级）</string>
+    <string name="settings_mount_hide">隐藏可疑挂载</string>
+    <string name="settings_mount_hide_summary">过滤应用进程读取挂载信息时的 Root、模块相关记录</string>
     <string name="settings_kernel_umount_summary">在内核给需要的应用卸载模块</string>
     <string name="settings_avc_spoof">avc 日志伪装</string>
     <string name="settings_avc_spoof_summary">修复日志中 avc denial 导致的 selinux 上下文泄漏</string>

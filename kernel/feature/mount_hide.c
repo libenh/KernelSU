@@ -293,23 +293,29 @@ static bool ksu_mnt_root_hidden(struct vfsmount *mnt)
 }
 
 /*
+ * KOWSU's shared is_isolated_process() helper only covers the regular isolated
+ * range. Android app-zygote isolated UIDs occupy 90000-98999, so include that
+ * range here as well; otherwise those processes could still inspect the global
+ * mount view without filtering.
+ */
+static bool ksu_is_mount_hide_isolated_uid(uid_t uid)
+{
+    uid_t appid = uid % PER_USER_RANGE;
+
+    return appid >= 90000 && appid <= LAST_ISOLATED_UID;
+}
+
+/*
  * Decide whether the CURRENT task's mount views should be filtered at all. This is
  * evaluated once, at open() time, so the reader identity is fixed for the file.
  *
- * Predicate (per design):
- *   (is_appuid || is_isolated) && (is_isolated || ksu_uid_should_umount)
+ * Predicate:
+ *   (is_appuid || isolated) && (isolated || ksu_uid_should_umount)
  *
  * ksu_uid_should_umount already excludes the manager, su-granted apps and the
  * webview zygote, so those keep the real view. Isolated processes are always
- * filtered (they can never legitimately need the module view, and this is what
- * defeats the zygote_next global-namespace probe). We intentionally do NOT require
- * is_zygote() here (unlike the umount path): the zygote_next probe reads from the
- * global namespace and is not necessarily zygote-descended in that sense.
- *
- * "Isolated" means both ranges an isolated process can land in: the app-zygote
- * range [90000, 98999] and the regular one [99000, 99999]. is_isolated_process()
- * in policy/allowlist.h spans both, so the umount path and this filter agree on
- * who counts as isolated.
+ * filtered. We intentionally do NOT require is_zygote() here: the zygote_next
+ * probe reads from the global namespace and is not necessarily zygote-descended.
  */
 static bool ksu_should_hide_mount_for_current(void)
 {
@@ -327,7 +333,7 @@ static bool ksu_should_hide_mount_for_current(void)
         return false;
 
     uid = current_uid().val;
-    isolated = is_isolated_process(uid);
+    isolated = ksu_is_mount_hide_isolated_uid(uid);
     if (!is_appuid(uid) && !isolated)
         return false;
     if (!isolated && !ksu_uid_should_umount(uid))

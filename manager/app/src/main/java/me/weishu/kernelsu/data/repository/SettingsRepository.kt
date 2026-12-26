@@ -47,6 +47,10 @@ interface SettingsRepository {
     fun isKernelUmountEnabled(): Boolean
     fun setKernelUmountEnabled(enabled: Boolean): Boolean
 
+    suspend fun getMountHideStatus(): String
+    suspend fun getMountHideValue(): Long?
+    fun setMountHideEnabled(enabled: Boolean): Boolean
+
     suspend fun getSelinuxHideStatus(): String
     fun isSelinuxHideEnabled(): Boolean
     fun setSelinuxHideEnabled(enabled: Boolean): Int

@@ -268,6 +268,7 @@ void __exit kernelsu_exit(void)
     // Phase 1: Stop all hooks first to prevent new callbacks
     ksu_syscall_hook_manager_exit();
     ksu_avc_spoof_exit();
+    ksu_mount_hide_exit();
 
     ksu_supercalls_exit();
     ksu_restore_spoofed_uname();
@@ -290,7 +291,6 @@ void __exit kernelsu_exit(void)
     ksu_allowlist_exit();
 
     ksu_shell_su_adb_only_exit();
-    ksu_mount_hide_exit();
     ksu_selinux_hide_exit();
     ksu_lsm_hook_exit();
     ksu_adb_root_exit();

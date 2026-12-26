@@ -329,7 +329,7 @@ static bool ksu_should_hide_mount_for_current(void)
      * ever removes lines that match a marker or the umount list, so running it for
      * every hide target is safe (no module mounts => nothing removed).
      */
-    if (!ksu_mount_hide_enabled)
+    if (!READ_ONCE(ksu_mount_hide_enabled))
         return false;
 
     uid = current_uid().val;
@@ -591,7 +591,7 @@ static void ksu_mount_hide_disable(void)
 
 static int mount_hide_feature_get(u64 *value)
 {
-    *value = (ksu_mount_hide_enabled && ksu_mount_hide_running) ? 1 : 0;
+    *value = (READ_ONCE(ksu_mount_hide_enabled) && READ_ONCE(ksu_mount_hide_running)) ? 1 : 0;
     return 0;
 }
 
@@ -602,14 +602,14 @@ static int mount_hide_feature_set(u64 value)
 
     pr_info("mount_hide: set to %d\n", enable);
     mutex_lock(&ksu_mount_hide_mutex);
-    ksu_mount_hide_enabled = enable;
+    WRITE_ONCE(ksu_mount_hide_enabled, enable);
     if (enable) {
         if (!ksu_mount_hide_running) {
             ret = ksu_mount_hide_enable();
             if (!ret)
-                ksu_mount_hide_running = true;
+                WRITE_ONCE(ksu_mount_hide_running, true);
             else
-                ksu_mount_hide_enabled = false;
+                WRITE_ONCE(ksu_mount_hide_enabled, false);
         }
     } else {
         /*
@@ -641,7 +641,7 @@ void __init ksu_mount_hide_init(void)
         if (!ksu_mount_hide_enable())
             ksu_mount_hide_running = true;
         else
-            ksu_mount_hide_enabled = false;
+            WRITE_ONCE(ksu_mount_hide_enabled, false);
     }
     mutex_unlock(&ksu_mount_hide_mutex);
 }
@@ -657,7 +657,7 @@ void __exit ksu_mount_hide_exit(void)
     mutex_lock(&ksu_mount_hide_mutex);
     if (ksu_mount_hide_running) {
         ksu_mount_hide_disable();
-        ksu_mount_hide_running = false;
+        WRITE_ONCE(ksu_mount_hide_running, false);
     }
     mutex_unlock(&ksu_mount_hide_mutex);
     ksu_unregister_feature_handler(KSU_FEATURE_MOUNT_HIDE);

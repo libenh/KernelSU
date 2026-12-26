@@ -214,6 +214,13 @@ class SettingsRepositoryImpl : SettingsRepository {
 
     override fun setKernelUmountEnabled(enabled: Boolean): Boolean = Natives.setKernelUmountEnabled(enabled)
 
+    override suspend fun getMountHideStatus(): String = getFeatureStatus("mount_hide")
+
+    override suspend fun getMountHideValue(): Long? = getFeatureValue("mount_hide")
+
+    override fun setMountHideEnabled(enabled: Boolean): Boolean =
+        execKsud("feature set mount_hide ${if (enabled) 1 else 0}", true)
+
     override suspend fun getSelinuxHideStatus(): String = getFeatureStatus("selinux_hide")
 
     override fun isSelinuxHideEnabled(): Boolean = Natives.isSelinuxHideEnabled()

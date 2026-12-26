@@ -263,10 +263,6 @@ static void ksu_restore_module_sysfs(void)
 }
 #endif
 
-
-}
-#endif
-
 void __exit kernelsu_exit(void)
 {
     // Phase 1: Stop all hooks first to prevent new callbacks

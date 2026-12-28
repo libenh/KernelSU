@@ -393,4 +393,6 @@
     <string name="script_param_below_min">Must be at least %d</string>
     <string name="script_param_above_max">Must be at most %d</string>
     <string name="script_param_invalid">Invalid value</string>
+    <string name="nomount_external_lkm">External KO (LKM)</string>
+    <string name="nomount_kernel_companion">Built-in kernel companion (NMS %1$s)</string>
 </resources>

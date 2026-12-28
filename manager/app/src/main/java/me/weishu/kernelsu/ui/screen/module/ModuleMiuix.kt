@@ -802,7 +802,7 @@ fun ModuleItem(
                     }
                 }
                 Text(
-                    text = "$moduleVersion: ${module.version}",
+                    text = "$moduleVersion: ${module.displayVersion()}",
                     fontSize = 12.sp,
                     modifier = Modifier.padding(top = 2.dp),
                     fontWeight = FontWeight(550),

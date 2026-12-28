@@ -750,7 +750,7 @@ private fun ModuleItem(
                     )
 
                     Text(
-                        text = "$moduleVersion: ${module.version}",
+                        text = "$moduleVersion: ${module.displayVersion()}",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         textDecoration = textDecoration

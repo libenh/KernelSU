@@ -94,9 +94,13 @@ jobs:
           echo "Certificate size: $SIZE_HEX ($SIZE_DEC bytes)"
           echo "Certificate hash: $HASH"
 
+  ksud-arm64:
+    uses: ./.github/workflows/ksud.yml
+    with:
+      target: aarch64-linux-android
+
   build-manager:
-    needs: [generate-key]
-    if: always() && needs.generate-key.result == 'success'
+    needs: [generate-key, ksud-arm64]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -107,6 +111,15 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Include the boot daemon from this commit
+        uses: actions/download-artifact@v8
+        with:
+          name: ksud-aarch64-linux-android
+          path: daemon-arm64
+
+      - name: Stage arm64 ksud
+        run: install -Dm755 ../daemon-arm64/ksud app/src/main/jniLibs/arm64-v8a/libksud.so
 
       - name: Write key
         if: ${{ github.event_name != 'pull_request' || github.ref_type == 'tag' }}
@@ -152,6 +165,13 @@ jobs:
           else
             ./gradlew assembleRelease
           fi
+
+      - name: Check the packaged boot daemon
+        run: |
+          for apk in app/build/outputs/apk/release/*.apk; do
+            unzip -p "$apk" lib/arm64-v8a/libksud.so > /tmp/packaged-ksud
+            grep -aFq '/sys/kernel/nomount_start' /tmp/packaged-ksud
+          done
 
       - name: Upload build artifact
         if: ${{ github.event_name == 'pull_request' || (github.event_name != 'pull_request') || github.ref_type == 'tag' }}

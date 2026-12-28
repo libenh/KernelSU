@@ -8,6 +8,8 @@ use anyhow::{Context, Result};
 use log::{error, info, warn};
 use std::{path::Path, time::Instant};
 
+mod nomount;
+
 fn request_fastbootd_reboot() -> bool {
     // Android init uses bootloader fastboot when dynamic partitions are disabled
     if !matches!(
@@ -122,6 +124,13 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("safe mode, skip load feature config");
     } else if let Err(e) = crate::feature::init_features() {
         warn!("init features failed: {e}");
+    }
+
+    // The installed module set is final now. Decide before its first driver probe.
+    if !is_safe_mode()
+        && let Err(e) = nomount::start_for_companion()
+    {
+        warn!("NoMount companion startup failed: {e:#}");
     }
 
     // execute metamodule post-fs-data script first (priority)

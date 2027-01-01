@@ -172,6 +172,29 @@ fun SettingPagerMiuix(
                     }
 
                     KsuIsValid {
+                        val noMount = uiState.noMountStatus
+                        val noMountLabel = noMount.moduleName.ifBlank { noMount.moduleId }.ifBlank { "Zloader-Vega" }
+                        val noMountSummary = when {
+                            !noMount.active -> stringResource(id = R.string.nomount_status_inactive)
+                            noMount.kernelNomountMode -> stringResource(id = R.string.nomount_status_kernel_mode)
+                            noMount.hasConflict -> stringResource(id = R.string.nomount_status_conflict, noMountLabel)
+                            noMount.managesKernelUmount || noMount.managesMountHide ->
+                                stringResource(id = R.string.nomount_status_managed, noMountLabel)
+                            else -> stringResource(id = R.string.nomount_status_ok, noMountLabel)
+                        }
+                        Card(
+                            modifier = Modifier
+                                .padding(top = 12.dp)
+                                .fillMaxWidth(),
+                        ) {
+                            ArrowPreference(
+                                title = stringResource(id = R.string.nomount_status_title),
+                                summary = noMountSummary,
+                                enabled = noMount.canHandoff,
+                                onClick = actions.onApplyNoMountHandoff
+                            )
+                        }
+
                         Card(
                             modifier = Modifier
                                 .padding(top = 12.dp)
@@ -199,30 +222,46 @@ fun SettingPagerMiuix(
                                 onSelectedIndexChange = actions.onSetSuCompatMode
                             )
 
-                            val umountSummary = when (uiState.kernelUmountStatus) {
-                                "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
-                                "managed" -> stringResource(id = R.string.feature_status_managed_summary)
-                                "forced" -> stringResource(id = R.string.feature_status_forced_summary)
-                                else -> stringResource(id = R.string.settings_kernel_umount_summary)
+                            val umountSummary = when {
+                                uiState.noMountStatus.kernelNomountMode ->
+                                    stringResource(id = R.string.feature_status_nomount_kernel_summary)
+                                uiState.noMountStatus.managesKernelUmount ->
+                                    stringResource(id = R.string.feature_status_nomount_managed_summary)
+                                uiState.noMountStatus.kernelUmountConflict ->
+                                    stringResource(id = R.string.feature_status_nomount_conflict_summary)
+                                else -> when (uiState.kernelUmountStatus) {
+                                    "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
+                                    "managed" -> stringResource(id = R.string.feature_status_managed_summary)
+                                    "forced" -> stringResource(id = R.string.feature_status_forced_summary)
+                                    else -> stringResource(id = R.string.settings_kernel_umount_summary)
+                                }
                             }
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_kernel_umount),
                                 summary = umountSummary,
-                                enabled = uiState.kernelUmountStatus == "supported",
+                                enabled = uiState.kernelUmountStatus == "supported" && !uiState.noMountStatus.kernelNomountMode,
                                 checked = uiState.isKernelUmountEnabled,
                                 onCheckedChange = actions.onSetKernelUmountEnabled
                             )
 
-                            val mountHideSummary = when (uiState.mountHideStatus) {
-                                "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
-                                "managed" -> stringResource(id = R.string.feature_status_managed_summary)
-                                "forced" -> stringResource(id = R.string.feature_status_forced_summary)
-                                else -> stringResource(id = R.string.settings_mount_hide_summary)
+                            val mountHideSummary = when {
+                                uiState.noMountStatus.kernelNomountMode ->
+                                    stringResource(id = R.string.feature_status_nomount_kernel_summary)
+                                uiState.noMountStatus.managesMountHide ->
+                                    stringResource(id = R.string.feature_status_nomount_managed_summary)
+                                uiState.noMountStatus.mountHideConflict ->
+                                    stringResource(id = R.string.feature_status_nomount_conflict_summary)
+                                else -> when (uiState.mountHideStatus) {
+                                    "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
+                                    "managed" -> stringResource(id = R.string.feature_status_managed_summary)
+                                    "forced" -> stringResource(id = R.string.feature_status_forced_summary)
+                                    else -> stringResource(id = R.string.settings_mount_hide_summary)
+                                }
                             }
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_mount_hide),
                                 summary = mountHideSummary,
-                                enabled = uiState.mountHideStatus == "supported",
+                                enabled = uiState.mountHideStatus == "supported" && !uiState.noMountStatus.kernelNomountMode,
                                 checked = uiState.isMountHideEnabled,
                                 onCheckedChange = actions.onSetMountHideEnabled
                             )
@@ -311,7 +350,11 @@ fun SettingPagerMiuix(
                         ) {
                             SwitchPreference(
                                 title = stringResource(id = R.string.settings_umount_modules_default),
-                                summary = stringResource(id = R.string.settings_umount_modules_default_summary),
+                                summary = if (uiState.noMountStatus.active && uiState.isDefaultUmountModules) {
+                                    stringResource(id = R.string.settings_umount_modules_default_nomount_summary)
+                                } else {
+                                    stringResource(id = R.string.settings_umount_modules_default_summary)
+                                },
                                 checked = uiState.isDefaultUmountModules,
                                 onCheckedChange = actions.onSetDefaultUmountModules
                             )

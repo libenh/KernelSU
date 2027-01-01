@@ -65,7 +65,15 @@ class HomeViewModel(
     fun refresh() {
         viewModelScope.launch {
             val baseState = withContext(Dispatchers.IO) { buildState() }
-            _uiState.update { baseState.copy(latestVersionInfo = it.latestVersionInfo) }
+            val noMountConflict = withContext(Dispatchers.IO) {
+                runCatching { settingsRepo.getNoMountStatus().hasConflict }.getOrDefault(false)
+            }
+            _uiState.update {
+                baseState.copy(
+                    latestVersionInfo = it.latestVersionInfo,
+                    noMountConflict = noMountConflict
+                )
+            }
             if (!baseState.checkUpdateEnabled || updateCheckInProgress ||
                 SystemClock.elapsedRealtime() < nextUpdateCheckAt
             ) return@launch

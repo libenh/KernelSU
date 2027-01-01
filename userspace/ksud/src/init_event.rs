@@ -8,7 +8,7 @@ use anyhow::{Context, Result};
 use log::{error, info, warn};
 use std::{path::Path, time::Instant};
 
-mod nomount;
+pub(crate) mod nomount;
 
 fn request_fastbootd_reboot() -> bool {
     // Android init uses bootloader fastboot when dynamic partitions are disabled

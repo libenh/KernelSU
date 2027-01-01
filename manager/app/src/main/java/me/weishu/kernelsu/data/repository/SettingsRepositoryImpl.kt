@@ -12,6 +12,9 @@ import me.weishu.kernelsu.ksuApp
 import me.weishu.kernelsu.magica.BootCompletedReceiver
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.screen.modulerepo.RepoSort
+import me.weishu.kernelsu.ui.util.NoMountStatus
+import me.weishu.kernelsu.ui.util.applyNoMountHandoff
+import me.weishu.kernelsu.ui.util.detectNoMountStatus
 import me.weishu.kernelsu.ui.theme.PaletteStyle
 import me.weishu.kernelsu.ui.util.execKsud
 import me.weishu.kernelsu.ui.util.getFeaturePersistValue
@@ -267,6 +270,11 @@ class SettingsRepositoryImpl : SettingsRepository {
     override fun isDefaultUmountModules(): Boolean = Natives.isDefaultUmountModules()
 
     override fun setDefaultUmountModules(enabled: Boolean): Boolean = Natives.setDefaultUmountModules(enabled)
+
+    override suspend fun getNoMountStatus(): NoMountStatus = detectNoMountStatus()
+
+    override suspend fun applyNoMountHandoff(status: NoMountStatus): Boolean =
+        me.weishu.kernelsu.ui.util.applyNoMountHandoff(status)
 
     override fun isLkmMode(): Boolean = Natives.isLkmMode
 

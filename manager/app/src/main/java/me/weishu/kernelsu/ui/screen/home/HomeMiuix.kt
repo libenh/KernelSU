@@ -167,6 +167,9 @@ fun HomePagerMiuix(
                         if (state.showRootWarning) {
                             WarningCard(stringResource(id = R.string.grant_root_failed))
                         }
+                        if (state.noMountConflict) {
+                            WarningCard(stringResource(id = R.string.home_nomount_conflict), level = WarningLevel.Notice)
+                        }
                         StatusCard(
                             state = state,
                             actions = actions,

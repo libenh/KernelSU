@@ -27,6 +27,7 @@
 #include "policy/allowlist.h"
 #include "policy/feature.h"
 #include "runtime/ksud_boot.h"
+#include "ksu.h"
 #include "klog.h" // IWYU pragma: keep
 
 /*
@@ -598,7 +599,14 @@ static int mount_hide_feature_get(u64 *value)
 static int mount_hide_feature_set(u64 value)
 {
     bool enable = value != 0;
+    u64 forced = 0;
     int ret = 0;
+
+    if (enable && (READ_ONCE(ksu_nomount_mode) ||
+                   (ksu_feature_forced_value(KSU_FEATURE_MOUNT_HIDE, &forced) && forced == 0))) {
+        pr_info("mount_hide: refused, nomount metamodule owns mount hiding\n");
+        return -EPERM;
+    }
 
     pr_info("mount_hide: set to %d\n", enable);
     mutex_lock(&ksu_mount_hide_mutex);
@@ -632,8 +640,24 @@ static const struct ksu_feature_handler mount_hide_handler = {
 
 void __init ksu_mount_hide_init(void)
 {
+    u64 forced = 0;
+
     if (ksu_register_feature_handler(&mount_hide_handler))
         pr_err("Failed to register mount_hide feature handler\n");
+
+    /*
+     * A mountless metamodule (NoMount Suite / NoMount) does all hiding via VFS
+     * redirection. Installing our rodata .open hooks here would fight its
+     * procfs view and make `nomount check` see a filtered mount table. Skip the
+     * hooks entirely when nomount=1 or force_feature=mount_hide:0, so no rodata
+     * is patched at all.
+     */
+    if (READ_ONCE(ksu_nomount_mode) ||
+        (ksu_feature_forced_value(KSU_FEATURE_MOUNT_HIDE, &forced) && forced == 0)) {
+        WRITE_ONCE(ksu_mount_hide_enabled, false);
+        pr_info("mount_hide: disabled at init (nomount mode)\n");
+        return;
+    }
 
     /* default enabled: install the hooks up front */
     mutex_lock(&ksu_mount_hide_mutex);

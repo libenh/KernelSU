@@ -88,6 +88,12 @@ bool allow_shell = false;
 #endif
 module_param(allow_shell, bool, 0);
 
+// `nomount=1` opts the kernel out of per-app mount hiding (kernel_umount and
+// mount_hide) so a mountless metamodule such as NoMount Suite is the single
+// source of truth. Must be known before ksu_mount_hide_init() patches rodata.
+bool ksu_nomount_mode = false;
+module_param_named(nomount, ksu_nomount_mode, bool, 0);
+
 bool ksu_no_custom_rc = false;
 module_param_named(norc, ksu_no_custom_rc, bool, 0);
 

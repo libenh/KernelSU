@@ -1,5 +1,7 @@
 package me.weishu.kernelsu.data.repository
 
+import me.weishu.kernelsu.ui.util.NoMountStatus
+
 interface SettingsRepository {
     var uiMode: String
     var checkUpdate: Boolean
@@ -75,6 +77,9 @@ interface SettingsRepository {
 
     fun isDefaultUmountModules(): Boolean
     fun setDefaultUmountModules(enabled: Boolean): Boolean
+
+    suspend fun getNoMountStatus(): NoMountStatus
+    suspend fun applyNoMountHandoff(status: NoMountStatus): Boolean
 
     fun isLkmMode(): Boolean
 

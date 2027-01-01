@@ -26,6 +26,11 @@ int ksu_set_feature(u32 feature_id, u64 value);
 // case ksu_set_feature() refuses to change it.
 bool ksu_feature_is_forced(u32 feature_id);
 
+// Read the value forced by the boot config. Returns false if the feature is
+// not forced. Lets init paths avoid installing hooks that a forced-off value
+// would otherwise leave patched in rodata.
+bool ksu_feature_forced_value(u32 feature_id, u64 *value);
+
 // Apply forced feature values not applied yet. Called at several boot stages
 // since some handlers can only succeed late (e.g. selinux_hide needs the
 // sepolicy backup).

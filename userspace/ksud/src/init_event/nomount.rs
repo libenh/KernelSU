@@ -48,6 +48,32 @@ fn ready(dir: &Path, state: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// Return the id of an active mountless metamodule, if any.
+///
+/// Both NoMount Suite (`meta-nomount`, external LKM or built-in kernel
+/// companion) and maxsteeel's NoMount (`nomount`) inject files without creating
+/// mounts and hide them at the VFS layer. KernelSU's `kernel_umount` and
+/// `mount_hide` must be handed off in that case, otherwise they leave mount-ID
+/// gaps and filter /proc mount views behind NoMount's back.
+pub(crate) fn active_metamodule_id() -> Option<String> {
+    let dir = metamodule::get_metamodule_path()?;
+    for flag in [
+        defs::DISABLE_FILE_NAME,
+        defs::REMOVE_FILE_NAME,
+        defs::UPDATE_FILE_NAME,
+    ] {
+        if dir.join(flag).try_exists().unwrap_or(false) {
+            return None;
+        }
+    }
+    let props = module::read_module_prop(&dir).ok()?;
+    if !metamodule::is_metamodule(&props) {
+        return None;
+    }
+    let id = props.get("id")?.trim();
+    (id == "meta-nomount" || id == "nomount").then(|| id.to_string())
+}
+
 pub(super) fn start_for_companion() -> Result<()> {
     if !Path::new(START).try_exists()? {
         return Ok(());

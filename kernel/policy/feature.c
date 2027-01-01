@@ -250,6 +250,15 @@ bool ksu_feature_is_forced(u32 feature_id)
     return feature_id < KSU_FEATURE_MAX && test_bit(feature_id, forced_mask);
 }
 
+bool ksu_feature_forced_value(u32 feature_id, u64 *value)
+{
+    if (!value || !ksu_feature_is_forced(feature_id)) {
+        return false;
+    }
+    *value = forced_values[feature_id];
+    return true;
+}
+
 void ksu_feature_apply_forced(void)
 {
     const struct ksu_feature_handler *handler;

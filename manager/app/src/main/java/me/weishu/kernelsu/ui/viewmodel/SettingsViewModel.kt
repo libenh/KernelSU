@@ -99,6 +99,7 @@ class SettingsViewModel(
             val avcSpoofStatus = repo.getAvcSpoofStatus()
             val isAvcSpoofEnabled = repo.isAvcSpoofEnabled()
             val isDefaultUmountModules = repo.isDefaultUmountModules()
+            val noMountStatus = repo.getNoMountStatus()
             val uiMode = repo.uiMode
             val autoJailbreak = repo.autoJailbreak
             val useSoftReboot = repo.useSoftReboot
@@ -148,6 +149,7 @@ class SettingsViewModel(
                     avcSpoofStatus = avcSpoofStatus,
                     isAvcSpoofEnabled = isAvcSpoofEnabled,
                     isDefaultUmountModules = isDefaultUmountModules,
+                    noMountStatus = noMountStatus,
                     isLkmMode = isLkmMode,
                     autoJailbreak = autoJailbreak,
                     useSoftReboot = useSoftReboot,
@@ -431,6 +433,21 @@ class SettingsViewModel(
         viewModelScope.launch(Dispatchers.IO) {
             if (repo.setDefaultUmountModules(enabled)) {
                 _uiState.update { it.copy(isDefaultUmountModules = enabled) }
+            }
+        }
+    }
+
+    fun applyNoMountHandoff() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val status = _uiState.value.noMountStatus
+            val success = repo.applyNoMountHandoff(status)
+            refresh()
+            withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    ksuApp,
+                    if (success) R.string.nomount_handoff_success else R.string.nomount_handoff_failed,
+                    Toast.LENGTH_LONG
+                ).show()
             }
         }
     }

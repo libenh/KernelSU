@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.materialkolor.dynamiccolor.ColorSpec
 import me.weishu.kernelsu.ui.UiMode
 import me.weishu.kernelsu.ui.theme.PaletteStyle
+import me.weishu.kernelsu.ui.util.NoMountStatus
 
 @Immutable
 data class SettingsUiState(
@@ -62,6 +63,9 @@ data class SettingsUiState(
     // Umount Modules
     val isDefaultUmountModules: Boolean = false,
 
+    // NoMount metamodule / ZV takeover status
+    val noMountStatus: NoMountStatus = NoMountStatus(),
+
     // ADB Root
     val adbRootStatus: String = "",
     val isAdbRootEnabled: Boolean = false,
@@ -96,6 +100,7 @@ data class SettingsScreenActions(
     val onSetShellSuAdbOnlyEnabled: (Boolean) -> Unit,
     val onSetAvcSpoofEnabled: (Boolean) -> Unit,
     val onSetDefaultUmountModules: (Boolean) -> Unit,
+    val onApplyNoMountHandoff: () -> Unit,
     val onSetEnableWebDebugging: (Boolean) -> Unit,
     val onSetAutoJailbreak: (Boolean) -> Unit,
     val onSetUseSoftReboot: (Boolean) -> Unit,

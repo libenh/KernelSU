@@ -1,3 +1,4 @@
+#include <linux/compiler.h>
 #include <linux/sched.h>
 #include <linux/slab.h>
 #include <linux/task_work.h>
@@ -29,7 +30,13 @@ static int kernel_umount_feature_get(u64 *value)
 static int kernel_umount_feature_set(u64 value)
 {
     bool enable = value != 0;
-    ksu_kernel_umount_enabled = enable;
+
+    if (enable && READ_ONCE(ksu_nomount_mode)) {
+        pr_info("kernel_umount: refused, nomount metamodule owns hiding\n");
+        return -EPERM;
+    }
+
+    WRITE_ONCE(ksu_kernel_umount_enabled, enable);
     pr_info("kernel_umount: set to %d\n", enable);
     return 0;
 }
@@ -127,6 +134,11 @@ int ksu_handle_umount(uid_t old_uid, uid_t new_uid)
 
 void __init ksu_kernel_umount_init(void)
 {
+    if (READ_ONCE(ksu_nomount_mode)) {
+        WRITE_ONCE(ksu_kernel_umount_enabled, false);
+        pr_info("kernel_umount: disabled at init by nomount=1\n");
+    }
+
     if (ksu_register_feature_handler(&kernel_umount_handler)) {
         pr_err("Failed to register kernel_umount feature handler\n");
     }

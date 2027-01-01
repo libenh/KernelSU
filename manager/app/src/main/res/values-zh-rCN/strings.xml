@@ -388,4 +388,17 @@
     <string name="script_param_invalid">无效的值</string>
     <string name="nomount_external_lkm">外置 KO（LKM）</string>
     <string name="nomount_kernel_companion">内核内置版配套包（NMS %1$s）</string>
+    <string name="nomount_status_title">NoMount 元模块适配</string>
+    <string name="nomount_status_inactive">未检测到 NoMount 元模块，当前使用内核默认卸载与挂载隐藏</string>
+    <string name="nomount_status_conflict">检测到 %1$s：内核卸载/挂载隐藏与其冲突，点击一键适配</string>
+    <string name="nomount_status_ok">%1$s 已接管，内核卸载/挂载隐藏已让位</string>
+    <string name="nomount_status_managed">%1$s 已接管，内核特性由元模块托管</string>
+    <string name="nomount_handoff_success">已适配 NoMount：已关闭内核卸载与默认卸载</string>
+    <string name="nomount_handoff_failed">适配失败，请检查元模块状态与内核特性配置</string>
+    <string name="feature_status_nomount_managed_summary">由 NoMount 元模块托管，内核侧已让位</string>
+    <string name="feature_status_nomount_conflict_summary">与 NoMount 元模块冲突，建议关闭或点击一键适配</string>
+    <string name="settings_umount_modules_default_nomount_summary">与 NoMount 元模块冲突，建议关闭，由 NoMount 统一处理卸载</string>
+    <string name="home_nomount_conflict">检测到 NoMount 元模块与内核卸载/挂载隐藏存在冲突，请前往「设置 → NoMount 元模块适配」一键适配</string>
+    <string name="nomount_status_kernel_mode">内核 nomount=1 已启用：内核卸载与挂载隐藏在开机时已让位</string>
+    <string name="feature_status_nomount_kernel_summary">内核 nomount=1 已禁用并拒绝开启，由 NoMount 元模块接管</string>
 </resources>

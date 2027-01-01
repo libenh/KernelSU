@@ -14,6 +14,115 @@ const FEATURE_CONFIG_PATH: &str = concatcp!(defs::WORKING_DIR, ".feature_config"
 const FEATURE_MAGIC: u32 = 0x7f4b5355;
 const FEATURE_VERSION: u32 = 1;
 
+/// Value applied to the kernel when a metamodule declares `manage.<feature>=true`.
+/// Kernel features such as `kernel_umount` and `mount_hide` default to enabled,
+/// so skipping the persisted config alone still leaves the kernel-side
+/// implementation active and causes double umount / mount-record filtering
+/// alongside the metamodule.
+const MANAGED_FEATURE_HANDOFF_VALUE: u64 = 0;
+
+/// Detect ZLoader-Vega (ZV) taking over global umount.
+/// ZV does not declare KSU's `manage.*` config keys, so check its read-only
+/// state file to avoid double umount / mount-record filtering with the kernel.
+fn zv_umount_takeover() -> bool {
+    let module = Path::new("/data/adb/modules/zloader_core");
+    if !module.is_dir()
+        || module.join("disable").exists()
+        || module.join("remove").exists()
+    {
+        return false;
+    }
+    let Ok(mode) = std::fs::read_to_string("/data/adb/zloader-vector/umount.mode") else {
+        return false;
+    };
+    let mode = mode.trim();
+    !mode.is_empty() && mode != "off"
+}
+
+/// Collect features declared as managed by active modules, mapped to their owners.
+/// Also includes NoMount metamodules and ZV's global umount takeover so kernel,
+/// metamodule and manager share a single source of truth.
+fn managed_features() -> HashMap<u32, Vec<String>> {
+    let mut managed: HashMap<u32, Vec<String>> = HashMap::new();
+
+    if let Some(id) = crate::init_event::nomount::active_metamodule_id() {
+        log::info!("NoMount metamodule '{id}' active, handing off kernel umount/hide");
+        for feature_id in [FeatureId::KernelUmount, FeatureId::MountHide] {
+            managed
+                .entry(feature_id as u32)
+                .or_default()
+                .push(id.clone());
+        }
+    }
+    if zv_umount_takeover() {
+        managed
+            .entry(FeatureId::KernelUmount as u32)
+            .or_default()
+            .push("zloader_core".into());
+        managed
+            .entry(FeatureId::MountHide as u32)
+            .or_default()
+            .push("zloader_core".into());
+    }
+
+    if let Ok(modules) = crate::module::get_managed_features() {
+        for (module_id, feature_list) in modules {
+            for feature_name in feature_list {
+                if let Ok(feature_id) = parse_feature_id(&feature_name) {
+                    managed
+                        .entry(feature_id as u32)
+                        .or_default()
+                        .push(module_id.clone());
+                } else {
+                    log::warn!(
+                        "Unknown managed feature '{feature_name}' from module '{module_id}', ignoring"
+                    );
+                }
+            }
+        }
+    }
+    managed
+}
+
+/// Explicitly hand off managed features in the kernel so the metamodule is the
+/// single source of truth. Persisted user values are untouched, so disabling
+/// the metamodule restores them on the next boot.
+fn handoff_managed_features() {
+    let managed = managed_features();
+    if managed.is_empty() {
+        return;
+    }
+    for id in managed.keys() {
+        if is_forced(*id) {
+            log::info!("Skip handoff for feature {id}: forced by boot config");
+            continue;
+        }
+        let Ok(state) = crate::ksucalls::get_feature(*id) else {
+            continue;
+        };
+        if !state.supported {
+            continue;
+        }
+        match FeatureId::from_u32(*id) {
+            Some(feature_id) => {
+                if let Err(e) = set_kernel_feature(feature_id, MANAGED_FEATURE_HANDOFF_VALUE) {
+                    log::warn!("Failed to hand off feature {}: {e}", feature_id.name());
+                } else {
+                    log::info!(
+                        "Handed off managed feature {} to metamodule",
+                        feature_id.name()
+                    );
+                }
+            }
+            None => {
+                if let Err(e) = crate::ksucalls::set_feature(*id, MANAGED_FEATURE_HANDOFF_VALUE) {
+                    log::warn!("Failed to hand off feature {id}: {e}");
+                }
+            }
+        }
+    }
+}
+
 fn on_feature_applied(feature_id: FeatureId, value: u64) {
     if feature_id == FeatureId::Sulog
         && value != 0
@@ -124,10 +233,15 @@ pub fn save_binary_config(features: &HashMap<u32, u64>) -> Result<()> {
 pub fn apply_config(features: &HashMap<u32, u64>) {
     log::info!("Applying feature configuration to kernel...");
 
+    let managed = managed_features();
     let mut applied = 0;
     for (&id, &value) in features {
         if is_forced(id) {
             log::info!("Skip feature {id}: forced by boot config");
+            continue;
+        }
+        if managed.contains_key(&id) {
+            log::info!("Skip feature {id}: managed by metamodule");
             continue;
         }
         match FeatureId::from_u32(id) {
@@ -218,36 +332,24 @@ pub fn set_feature(id: &str, value: u64) -> Result<()> {
         );
     }
 
-    // Check if this feature is managed by any module
-    if let Ok(managed_features_map) = crate::module::get_managed_features() {
-        // Find which modules manage this feature
-        let managing_modules: Vec<&String> = managed_features_map
-            .iter()
-            .filter(|(_, features)| features.iter().any(|f| f == feature_id.name()))
-            .map(|(module_id, _)| module_id)
-            .collect();
+    // Check if this feature is managed by any module or metamodule
+    let managing_modules = managed_features().get(&(feature_id as u32)).cloned();
+    if let Some(managing_modules) = managing_modules {
+        // Feature is managed, check if caller is an authorized module
+        let caller_module = std::env::var("KSU_MODULE").unwrap_or_default();
 
-        if !managing_modules.is_empty() {
-            // Feature is managed, check if caller is an authorized module
-            let caller_module = std::env::var("KSU_MODULE").unwrap_or_default();
-
-            if caller_module.is_empty() || !managing_modules.contains(&&caller_module) {
-                bail!(
-                    "Feature '{}' is managed by module(s): {}. Direct modification is not allowed.",
-                    feature_id.name(),
-                    managing_modules
-                        .iter()
-                        .map(|s| s.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
-            }
-
-            log::info!(
-                "Module '{caller_module}' is setting managed feature '{}'",
-                feature_id.name()
+        if caller_module.is_empty() || !managing_modules.contains(&caller_module) {
+            bail!(
+                "Feature '{}' is managed by module(s): {}. Direct modification is not allowed.",
+                feature_id.name(),
+                managing_modules.join(", ")
             );
         }
+
+        log::info!(
+            "Module '{caller_module}' is setting managed feature '{}'",
+            feature_id.name()
+        );
     }
 
     set_kernel_feature(feature_id, value)?;
@@ -265,19 +367,8 @@ pub fn list_features() {
     println!("Available Features:");
     println!("{}", "=".repeat(80));
 
-    // Get managed features from modules
-    let managed_features_map = crate::module::get_managed_features().unwrap_or_default();
-
-    // Build a reverse map: feature_name -> Vec<module_id>
-    let mut feature_to_modules: HashMap<String, Vec<String>> = HashMap::new();
-    for (module_id, feature_list) in &managed_features_map {
-        for feature_name in feature_list {
-            feature_to_modules
-                .entry(feature_name.clone())
-                .or_default()
-                .push(module_id.clone());
-        }
-    }
+    // Get managed features from modules and metamodules
+    let managed = managed_features();
 
     for feature_id in &FeatureId::ALL {
         let id = *feature_id as u32;
@@ -291,7 +382,7 @@ pub fn list_features() {
             "DISABLED".to_string()
         };
 
-        let managed_by = feature_to_modules.get(feature_id.name());
+        let managed_by = managed.get(&id);
         let managed_mark = if state.forced {
             " [FORCED]"
         } else if managed_by.is_some() {
@@ -311,7 +402,7 @@ pub fn list_features() {
 
         if let Some(modules) = managed_by {
             println!(
-                "    ⚠️  Managed by module(s): {} (forced to 0 on initialization)",
+                "    ⚠️  Managed by module(s): {} (handed off to 0 on initialization)",
                 modules.join(", ")
             );
         }
@@ -321,6 +412,7 @@ pub fn list_features() {
 }
 
 pub fn load_config_and_apply() -> Result<()> {
+    handoff_managed_features();
     let features = load_binary_config()?;
 
     if features.is_empty() {
@@ -336,10 +428,18 @@ pub fn load_config_and_apply() -> Result<()> {
 pub fn save_config() -> Result<()> {
     // Keep persisted values of forced features, they are in effect again once
     // the boot config no longer forces them.
+    // Also keep persisted values of managed features instead of overwriting them
+    // with the kernel handoff value (0), so disabling the metamodule restores
+    // the user's original settings on the next boot.
     let mut features = load_binary_config().unwrap_or_default();
+    let managed = managed_features();
 
     for feature_id in &FeatureId::ALL {
         let id = *feature_id as u32;
+        if managed.contains_key(&id) {
+            log::info!("Skip saving managed feature {}", feature_id.name());
+            continue;
+        }
         if let Ok(state) = crate::ksucalls::get_feature(id)
             && state.supported
             && !state.forced
@@ -366,13 +466,8 @@ pub fn check_feature(id: &str) -> Result<()> {
         return Ok(());
     }
 
-    // Check if this feature is managed by any module
-    let managed_features_map = crate::module::get_managed_features().unwrap_or_default();
-    let is_managed = managed_features_map
-        .values()
-        .any(|features| features.iter().any(|f| f == feature_id.name()));
-
-    if is_managed {
+    // Check if this feature is managed by any module or metamodule
+    if managed_features().contains_key(&(feature_id as u32)) {
         println!("managed");
         return Ok(());
     }
@@ -411,50 +506,11 @@ pub fn init_forced_features() {
 pub fn init_features() -> Result<()> {
     log::info!("Initializing features from config...");
 
-    let mut features = load_binary_config()?;
+    // Explicitly hand off managed features in the kernel (not just skip the
+    // persisted config) before applying the user's remaining feature values.
+    handoff_managed_features();
 
-    // Get managed features from active modules and skip them during init
-    if let Ok(managed_features_map) = crate::module::get_managed_features() {
-        if !managed_features_map.is_empty() {
-            log::info!(
-                "Found {} modules managing features",
-                managed_features_map.len()
-            );
-
-            // Build a set of all managed feature IDs to skip
-            for (module_id, feature_list) in &managed_features_map {
-                log::info!(
-                    "Module '{module_id}' manages {} feature(s)",
-                    feature_list.len()
-                );
-
-                for feature_name in feature_list {
-                    if let Ok(feature_id) = parse_feature_id(feature_name) {
-                        let feature_id_u32 = feature_id as u32;
-                        // Remove managed features from config, let modules control them
-                        if features.remove(&feature_id_u32).is_some() {
-                            log::info!(
-                                "  - Skipping managed feature '{feature_name}' (controlled by module: {module_id})",
-                            );
-                        } else {
-                            log::info!(
-                                "  - Feature '{feature_name}' is managed by module '{module_id}', skipping",
-                            );
-                        }
-                    } else {
-                        log::warn!(
-                            "  - Unknown managed feature '{feature_name}' from module '{module_id}', ignoring",
-                        );
-                    }
-                }
-            }
-        }
-    } else {
-        log::warn!(
-            "Failed to get managed features from modules, continuing with normal initialization"
-        );
-    }
-
+    let features = load_binary_config()?;
     if features.is_empty() {
         log::info!("No features to apply, skipping initialization");
         return Ok(());
@@ -462,7 +518,8 @@ pub fn init_features() -> Result<()> {
 
     apply_config(&features);
 
-    // Save the configuration (excluding managed features)
+    // Keep the persisted config intact (including managed features) so the
+    // user's original values are restored when the metamodule is disabled.
     save_binary_config(&features)?;
     log::info!("Saved feature configuration to file");
 

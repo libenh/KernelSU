@@ -10,6 +10,9 @@
 extern struct cred *ksu_cred;
 extern bool ksu_late_loaded;
 extern bool allow_shell;
+// Set via `nomount=1` kernel cmdline / module param when a mountless metamodule
+// (NoMount Suite / NoMount) owns file injection and hiding.
+extern bool ksu_nomount_mode;
 #ifdef MODULE
 extern bool ksu_bundled;
 #endif

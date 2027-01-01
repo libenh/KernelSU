@@ -395,4 +395,17 @@
     <string name="script_param_invalid">Invalid value</string>
     <string name="nomount_external_lkm">External KO (LKM)</string>
     <string name="nomount_kernel_companion">Built-in kernel companion (NMS %1$s)</string>
+    <string name="nomount_status_title">NoMount metamodule adaptation</string>
+    <string name="nomount_status_inactive">No mountless metamodule detected; kernel default hiding is active</string>
+    <string name="nomount_status_conflict">%1$s active: kernel umount / mount hide overlaps with it. Tap to adapt</string>
+    <string name="nomount_status_ok">%1$s active: kernel umount / mount hide handed off</string>
+    <string name="nomount_status_managed">%1$s active: kernel features are managed by the metamodule</string>
+    <string name="nomount_handoff_success">Adapted to NoMount: kernel hiding and default umount disabled</string>
+    <string name="nomount_handoff_failed">NoMount handoff failed; check metamodule and kernel feature config</string>
+    <string name="feature_status_nomount_managed_summary">Managed by the NoMount metamodule; kernel side hands off</string>
+    <string name="feature_status_nomount_conflict_summary">Conflicts with NoMount metamodule; disable it or tap Adapt</string>
+    <string name="settings_umount_modules_default_nomount_summary">Conflicts with NoMount metamodule; recommended off so NoMount owns umount</string>
+    <string name="home_nomount_conflict">NoMount metamodule detected and overlaps with kernel umount / mount hide. Open Settings → NoMount metamodule adaptation to fix.</string>
+    <string name="nomount_status_kernel_mode">Kernel nomount=1 active: kernel umount / mount hide are disabled at boot</string>
+    <string name="feature_status_nomount_kernel_summary">Disabled by kernel nomount=1; owned by the NoMount metamodule</string>
 </resources>
